@@ -57,3 +57,11 @@
 
 - 待 GH 發布員執行：`gh repo create`、`git push origin main`、啟用 Pages 與投遞 `directory-queue`（附 `data-region="AE"` 與 `Beta` 標記）。
 - 轉正式版前須依 `PERSONA-QA.md` 執行黑盒假人驗貨並決定是否補齊全 18 語 UI。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-28T02:13:48.981Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/ae-golden-visa（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/ae-golden-visa/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs ae-golden-visa --sync --queue` 投遞至 `webApps` 待合批收錄。
