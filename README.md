@@ -1,45 +1,35 @@
-# ae-golden-visa
+# UAE Golden Visa Checker
 
-A starter counter for iPhone, iPad, Android phones and tablets, and desktop browsers. Press + or − to count. Clear resets the value. The count is kept in memory.
+Offline self-assessment tool for the **United Arab Emirates (UAE) 10-Year Golden Visa** (`data-region="AE"`). Check eligibility across the three primary residency pathways, calculate shortfalls or net property equity with zero floating-point drift, review tailored ICP / GDRFA document checklists, and print a clean A4 summary.
 
-## Page views
+## Key Pathways Covered (2025–2026 Rules)
 
-On the official site, [GoatCounter](https://www.goatcounter.com/help/privacy) counts online page visits under the fixed path `/ae-golden-visa/`. The request uses a fixed title and a random cache buster. It excludes URL parameters, fragments, user input and actions. Local previews, offline launches and downloaded files skip counting.
+1. **Real Estate Investor (`≥ AED 2,000,000`)**
+   - Supports ready properties (Title Deed) and off-plan (Oqood).
+   - Models mortgaged properties (reflecting the waived AED 1M paid-up equity floor, calculating net equity & LTV%, and adding the Bank NOC & loan statement to the checklist) plus optional joint ownership share %.
+2. **Highly Skilled Professional (`≥ AED 30,000` Monthly Basic Salary)**
+   - Explicitly separates **basic salary** from **allowances** (housing/transport) to catch the common "total package ≥ 30k but basic < 30k" eligibility trap.
+   - Checks MoE-attested Bachelor's degree (or equivalency) and valid MOHRE Skill Level 1 or 2 contract readiness.
+3. **Public Investment / Bank Deposit (`≥ AED 2,000,000`)**
+   - Covers 2-year accredited UAE bank fixed deposits, accredited UAE investment funds, and UAE company capital (including the alternative `≥ AED 250,000` annual FTA tax contribution track).
 
-## Updates and offline use
+## Privacy, Languages & Offline Guarantee
 
-Browser tabs check for a new release each time you open or reload the page. An installed app keeps a separate copy. Use **? → Check for updates and install** in the installed app to upgrade it. If you have work in progress, reopen the app after finishing. Both modes can use their last complete copy offline. Clearing site data can remove cached versions.
+- **100% Local & Private**: Zero server uploads, zero external runtime CDNs, and URL `#` fragment state sharing.
+- **Bilingual (`en` / `ar`)**: Full English and Arabic (`dir="rtl"`) UI with automatic browser language detection (`ar-*` → Arabic, all other languages → English).
+- **Portable Offline HTML**: Download a self-contained `offline.html` (`Ctrl+S` / `⌘S`) or install as a PWA with manual update control.
 
-To keep a version, download its offline HTML before updating. The saved file stays on that version even when connected to the internet. Keep the old file and download a new copy after updating the website.
+## Disclaimer
 
-With the page focused, use Ctrl+S, ⌘S or **? → Download offline HTML**. Open the saved file in a browser with JavaScript enabled. Download it again for updates.
+For local self-assessment reference only. Not official legal, immigration, or government advice. Rules reflect UAE ICP / GDRFA Dubai 2025–2026 Golden Visa criteria.
 
-For iPhone and iPad, use Safari’s Share menu and Add to Home Screen. For Android phones and tablets, open Chrome’s menu and choose Install or Add to Home screen. Launch once online to cache the app.
+## Development & Verification
 
-Automatic uses the browser’s primary language or English if unsupported. Choose from 18 languages. Only the language preference is saved locally.
-
-## Version history
-
-Open Help (?) and expand **Version history** while online. The three most recent older releases appear first. Choose **Open** to try a fixed version in a separate tab or **Download** to keep its standalone HTML. Each release has separate preferences. Your current tab and installed version stay in place.
-
-On an authorized release, `node tools/publish.mjs` archives the previous published build and keeps the preview number. Verify the previous deployment first. To backfill a reviewed release, run `node tools/history.mjs <full-commit-id>` with its confirmed Git ID on the history of `origin/main`. Check the resulting `history/index.json`, matching HTML, license and isolated storage. Exclude unsafe versions in `tools/blocked-versions.json` and remove their files and index entries.
-
-## Development
-
-Use Node.js 22.15+ or 24+ and Git. Run from the project root.
-
-```sh
+```powershell
 node tools/prepare-preview.mjs
 node --test tools/verify.mjs
-node tools/preview.mjs
+node ../webapp-kit/tools/stability-lint.mjs . --strict
+node ../webapp-kit/tools/stability-smoke.mjs ae-golden-visa
 ```
 
-Check that origin/main reflects the last push. The first preview uses v001. Changes after a release use its next number. Starting the preview server also prepares the version and offline build. Repeat the preparation command after edits to regenerate the download without advancing the number. An unchanged published checkout keeps its original version.
-
-Open [the preview](http://127.0.0.1:4173/). A different port can be passed as the last argument. After release authorization, use `node tools/publish.mjs` on clean main with the confirmed origin. Fill all 18 localized display names in `tools/directory-names.json` before publishing. Both Chinese entries need Chinese text. The initial test skips an entirely blank map. The publisher always checks the names before archiving or pushing and verifies the preview number against the remote. The publisher uses the sibling webapp-kit and webApps checkouts and authenticated GitHub CLI to verify the public deployment and update the shared directory. Retry the same command after fixing a failed sync. Check the live UI separately.
-
-## Author and license
-
-I write under the pen name TaiOne, which sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.
-
-[MIT License](LICENSE) · [Handoff](docs/HANDOFF.md)
+MIT License · by TaiOne

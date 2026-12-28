@@ -1,12 +1,12 @@
 {
-  "name": "ae-golden-visa",
-  "short_name": "ae-golden-visa",
+  "name": "UAE Golden Visa Checker",
+  "short_name": "UAE Golden Visa",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f3ec",
-  "theme_color": "#f5f3ec",
+  "background_color": "#f6f4ee",
+  "theme_color": "#f6f4ee",
   "icons": [
     {
       "src": "./icons/app-192.png",

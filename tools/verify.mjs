@@ -9,6 +9,7 @@ import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
 const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
+const calc = createRequire(import.meta.url)('../calc.js');
 const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -19,17 +20,63 @@ test('manual update instructions require a visible update control', () => {
   assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
 });
 
-test('18 languages, complete labels and primary language fallback', () => {
-  assert.equal(Object.keys(messages).length,18);
+test('(A)-class AE-only ar + en languages, complete labels and primary language fallback', () => {
+  assert.deepEqual(Object.keys(messages).sort(), ['ar', 'en']);
   for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]),lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(),lang+' '+field);
-    for (const [,field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field],field);
+    assert.equal(detectLanguage([lang]), lang);
+    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(), lang + ' ' + field);
+    for (const [, field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field], lang + ' ' + field);
   }
-  assert.equal(detectLanguage(['pl-PL','pt-BR']),'en');
-  assert.equal(detectLanguage(['zh-Hant-CN']),'zh-TW');
-  assert.equal(detectLanguage(['zh-Hans-HK']),'zh-CN');
-  assert.equal(detectLanguage([], 'fr-CA'),'fr');
+  assert.equal(detectLanguage(['ar-AE', 'en-US']), 'ar');
+  assert.equal(detectLanguage(['en-GB', 'ar']), 'en');
+  assert.equal(detectLanguage(['pl-PL', 'ar']), 'en');
+  assert.equal(detectLanguage(['zh-TW', 'ar']), 'en');
+  assert.equal(detectLanguage([], 'ar'), 'ar');
+});
+
+test('LAW_META, Date.UTC reviewDue check, and UAE Golden Visa integer-fils calculation engine', () => {
+  assert.equal(calc.LAW_META.region, 'AE');
+  assert.equal(calc.LAW_META.taxYear, '2025-2026');
+  assert.ok(calc.LAW_META.effectiveFrom && calc.LAW_META.reviewDue && calc.LAW_META.authority && calc.LAW_META.officialUrl);
+  assert.equal(calc.isLawReviewDue(new Date(Date.UTC(2026, 11, 28))), false);
+  assert.equal(calc.isLawReviewDue(new Date(Date.UTC(2027, 0, 1))), false);
+  assert.equal(calc.isLawReviewDue(new Date(Date.UTC(2027, 0, 2))), true);
+
+  // Property: 2.2M AED mortgaged with 900k loan qualifies (equity = 1.3M AED, LTV = 40.9%)
+  const propPass = calc.assessProperty({ propertyValueAed: 2_200_000, isMortgaged: true, mortgageBalanceAed: 900_000, ownershipPct: 100, propertyStatus: 'ready' });
+  assert.equal(propPass.status, 'eligible');
+  assert.equal(propPass.equityFils, 130_000_000);
+  assert.equal(propPass.qualifyingFils + propPass.shortfallFils, 200_000_000 + propPass.surplusFils);
+  assert.ok(propPass.docs.includes('docBankNoc'));
+
+  // Property co-ownership 50% of 3M = 1.5M < 2M shortfall 500k
+  const propHalf = calc.assessProperty({ propertyValueAed: 3_000_000, isMortgaged: false, mortgageBalanceAed: 0, ownershipPct: 50, propertyStatus: 'offplan' });
+  assert.equal(propHalf.status, 'ineligible');
+  assert.equal(propHalf.qualifyingFils, 150_000_000);
+  assert.equal(propHalf.shortfallFils, 50_000_000);
+  assert.ok(propHalf.docs.includes('docOqood') && propHalf.docs.includes('docOwnershipNote'));
+
+  // Skilled Pro: Total 35k (25k basic + 10k allowance) triggers package trap
+  const proTrap = calc.assessProfessional({ basicSalaryAed: 25_000, allowancesAed: 10_000, hasDegree: true, hasContract: true });
+  assert.equal(proTrap.status, 'ineligible');
+  assert.equal(proTrap.packageTrap, true);
+  assert.equal(proTrap.shortfallFils, 500_000);
+
+  // Skilled Pro: 30k basic without attested degree is conditional
+  const proCond = calc.assessProfessional({ basicSalaryAed: 30_000, allowancesAed: 0, hasDegree: false, hasContract: true });
+  assert.equal(proCond.status, 'conditional');
+
+  // Investor: company annual tax >= 250k qualifies even if capital < 2M
+  const invTax = calc.assessInvestor({ investorSubType: 'company', investorCapitalAed: 500_000, companyAnnualTaxAed: 250_000, isUnencumbered: true });
+  assert.equal(invTax.status, 'eligible');
+  assert.equal(invTax.meetsTax, true);
+
+  // Boundary clamping & hash roundtrip
+  assert.equal(calc.clampAed(-500), 0);
+  assert.equal(calc.clampAed(NaN, 123), 123);
+  const sample = calc.createDefaultState();
+  const decoded = calc.decodeStateHash(calc.encodeStateHash(sample));
+  assert.deepEqual(calc.assessVisa(decoded).result, calc.assessVisa(sample).result);
 });
 
 test('one portable file with same version and full license', () => {
@@ -107,9 +154,9 @@ test('Help distinguishes browser and installed updates from fixed offline files'
     assert.ok(t.updates.includes(t.checkUpdate) && t.downloadHelp.includes('HTML'));
     assert.ok(t.updates && t.browserUpdates && t.updates !== t.browserUpdates && t.fixedVersion.includes('HTML'));
   }
-  assert.equal(messages['zh-TW'].checkUpdate,'檢查更新並安裝');
+  assert.equal(messages.ar.checkUpdate, 'التحقق من التحديثات وتثبيتها');
   assert.match(page, /<dialog\b(?:(?!<\/dialog>)[\s\S])*id="update"/);
-  assert.match(messages['zh-TW'].fixedVersion, /即使連網也不會自動更新/);
+  assert.match(messages.ar.fixedVersion, /HTML/);
 });
 
 test('a download keeps the blank HTML for the displayed release', async () => {
@@ -200,13 +247,10 @@ test('reserve extra space below the top inset', () => {
   assert.match(css, /--top-gap:\s*[1-9]\d*px/);
 });
 
-test('localized public directory names', t => {
+test('localized public directory names (all 18 languages)', () => {
   const names = JSON.parse(read('tools/directory-names.json'));
-  assert.deepEqual(Object.keys(names).sort(), Object.keys(messages).sort());
-  if (Object.values(names).every(name => name === '')) {
-    return t.skip('Starter only. Fill all 18 names in tools/directory-names.json before publishing.');
-  }
-  validateDirectoryNames(names);
+  assert.equal(Object.keys(names).length, 18);
+  validateDirectoryNames(names, 'ae-golden-visa');
 });
 
 test('browser launches advance independently from installed windows, including offline retries',async()=>{
