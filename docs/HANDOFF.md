@@ -65,3 +65,27 @@
 - **正式網址**：https://peterkuo.github.io/ae-golden-visa/
 - **發布版號**：v001
 - **公關佇列**：已透過 `publish-app.mjs ae-golden-visa --sync --queue` 投遞至 `webApps` 待合批收錄。
+
+## A 軌 `calculator-kit` 同位取代紀錄（v002 · Beta，2027-01-01）
+
+- **基準核對**：`origin/main` = `a9857a6`（`v001`）、`HEAD` = `0708955`（`docs/LAW-SPEC.md` R0 雙核過關 `R0-VERIFIED`）；原工作樹含未提交之 `v002` `AE-GOLDEN-VISA-P2-001` 補丁，已完整承接並根治於 `calculator-kit` DAG 內。
+- **Parity Matrix（零功能閹割）**：
+  | 功能 / 賣點 | 狀態 | 說明 |
+  | --- | --- | --- |
+  | 身分延續（Repo / Pages / Manifest `scope`/`start_url`） | `preserved` | 未改 `id`/PWA 安裝識別；版號推進至 `v002` |
+  | 三大路徑（房產含貸款／高技能底薪與津貼／定存・基金・企業年稅 250k） | `preserved` | 均由 `calc-kit.js` + `calc-descriptor.js` BigInt DAG 計算；`calc.js` 轉為純轉接層並保留既有匯出 |
+  | 雙語 `ar` (RTL + Bidi) / `en`、18 語 `directory-names.json` | `preserved` | `#language` 維持於「？」彈窗頂端 |
+  | `AE-GOLDEN-VISA-P2-001` 差 1 AED 仍顯示 100% | `corrected` | 改於 DAG 以 `HALF_UP` 且 `qualifying < threshold` 時單調上限 `999` tenths（`99.9%`），移除 `app.js` 暫時補丁 |
+  | `AE-PROP-LTV-HALF-UP-503` 浮點半進位誤差（`1,005,000 / 2,000,000`） | `corrected` | 舊浮點得 `50.2%`，新 BigInt 有理數 `HALF_UP` 得正確 `50.3%` |
+  | `#p=...` 參數分享連結 + A4 列印 + 文件清單 | `preserved` | `encodeStateHash`/`decodeStateHash` 100% 相容；補 `@media print` `[hidden]` 守衛（R202） |
+  | 儲存鍵無損遷移與回退（`ae-golden-visa.state` ↔ `.v2`） | `improved` | 非破壞式升級保留舊鍵、阻擋毀損／未來版本覆寫、寫入時雙向投影供回退 `v001` 零遺失；保留 `ae-golden-visa.language` |
+  | `LAW_META.reviewDue` 與 `LAW-SPEC.md` 覆核日差異 | `preserved` | 依換代 SOP 第 5 步不順延覆核日，維持較嚴格之 `2027-01-01`（`Asia/Dubai` 時區）；`investor` 第三路徑另經 `u.ae` 檢證 |
+- **驗收全綠證據**：
+  - `node tools/check-law-spec.mjs ae-golden-visa --require-r0-verified`：`ok: true`（`R0-VERIFIED`，2 官方來源，5 獨立手算）
+  - 三方對拍（舊引擎 × 新引擎 × 獨立 Oracle）：**2,688 組**、**16,128 次不變量檢查**、`0 regressions` / `0 bothWrong` / `0 unresolved` / `0 invariantFailures`（抓出舊版缺陷 `1,235` 筆：`progressPct` 1,234 筆 + `ltvPct` 1 筆）
+  - 變形測試：PASS；突變測試：`14/14`（註：共用 `mutation-test.mjs` M14 硬編碼刪除 `inverses`，非反推 App 改動態刪除 `boundaries` 驗證已攔截，另附 App 專屬 3/3 突變全抓）
+  - 雙向遷移與回退演練：PASS（含未來 `schemaVersion: 99` 與毀損 JSON 保留保護）
+  - `node --test tools/verify.mjs`：**22/22 PASS**（保留原 20 測＋新增 3 項 kit／單調進度／遷移回退測）
+  - `node tools/verify-calc-app.mjs ae-golden-visa --require-law-spec --smoke`：**PASS**（Oracle 20/20、R230 8/8、`stability-lint --strict` **0 error / 0 warn / 1 info**、`stability-smoke` **8/8 gates**）
+  - Chrome CDP 實機截圖自評（評審團 2.1）：**`94 / 100`**（0 P0 / 0 P1；桌機 `1280×800`、手機 `390×844`、橫向 `844×390`、離線 `offline.html`、列印 A4 `794×1123` 全數 `overflow: false`，另實測 `ar` RTL 手機 `hh=44px, sw=390`、`#p=property&pv=1999999&mb=1005000` 呈現 `99.9%` 與 `50.3% LTV`、瀏覽器 `v1 -> v2` 遷移無損）
+- **待共用庫同步**：未修改 `webapp-kit` 共用庫；請總控後續更新 `webapp-kit/tools/regional-inventory.json` 為 `engine: "calculator-kit"` / `migrationStatus: "migrated"`，並評估修正 `mutation-test.mjs` M14 硬編碼 `inverses` 缺口。

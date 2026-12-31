@@ -756,6 +756,7 @@ footer a, summary { color: var(--accent); cursor: pointer; }
 
 @media print {
   @page { size: A4; margin: 14mm; }
+  [hidden] { display: none !important; }
   body { background: #fff; padding: 0; display: block; }
   main { width: 100%; max-width: none; }
   .mobile-tabs, .mobile-verdict-strip, #help, .preset-row, .form-footer-actions, .result-actions, dialog, #toast { display: none !important; }

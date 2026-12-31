@@ -1,52 +1,62 @@
 'use strict';
 
-// UAE 10-Year Golden Visa Eligibility & Readiness Engine
-// Pure integer-fils (1 AED = 100 fils) & Date.UTC() logic. Zero external dependencies.
+// UAE 10-Year Golden Visa Eligibility & Readiness Engine (calculator-kit adapter).
+// All statutory arithmetic executes strictly inside the compiled BigInt deterministic DAG
+// (`calc-kit.js` + `calc-descriptor.js`). This file preserves the existing public API surface,
+// checklist mapping, and lossless legacy `#p=...` hash codec with zero duplicate math.
+
+const _kit = (typeof globalThis !== 'undefined' && globalThis.CalculatorKit)
+  ? globalThis.CalculatorKit
+  : (typeof module !== 'undefined' && typeof require === 'function' ? require('./calc-kit.js') : null);
+const _descriptor = (typeof globalThis !== 'undefined' && globalThis.CalculatorDescriptor)
+  ? globalThis.CalculatorDescriptor
+  : (typeof module !== 'undefined' && typeof require === 'function' ? require('./calc-descriptor.js') : null);
+
+if (!_kit || !_descriptor) {
+  throw new Error('calculator-kit runtime or descriptor failed to load');
+}
+
+const _engine = _kit.createCalculatorEngine(_descriptor);
+const _params = _descriptor.params[_descriptor.ruleSets[0].paramsRef];
 
 const LAW_META = Object.freeze({
-  region: 'AE',
-  taxYear: '2025-2026',
-  effectiveFrom: '2024-01-01',
-  reviewDue: '2027-01-01',
-  authority: 'UAE ICP / GDRFA Dubai',
-  officialUrl: 'https://u.ae/en/information-and-services/visa-and-emirates-id/residence-visas/golden-visa'
+  region: _descriptor.LAW_META.region,
+  jurisdiction: _descriptor.LAW_META.jurisdiction,
+  taxYear: String(_descriptor.LAW_META.taxYear),
+  effectiveFrom: _descriptor.LAW_META.effectiveFrom,
+  effectiveTo: _descriptor.LAW_META.effectiveTo,
+  reviewDue: _descriptor.LAW_META.reviewDue,
+  authority: _descriptor.LAW_META.authority,
+  officialUrl: _descriptor.LAW_META.officialUrl,
+  timeZone: _descriptor.LAW_META.timeZone,
+  checkedAt: _descriptor.LAW_META.checkedAt
 });
 
 const AED_TO_FILS = 100;
-const MAX_AED = 100_000_000;
-const PROPERTY_THRESHOLD_AED = 2_000_000;
-const SALARY_BASIC_THRESHOLD_AED = 30_000;
-const INVESTOR_THRESHOLD_AED = 2_000_000;
-const COMPANY_TAX_THRESHOLD_AED = 250_000;
-
-const PROPERTY_THRESHOLD_FILS = PROPERTY_THRESHOLD_AED * AED_TO_FILS;
-const SALARY_BASIC_THRESHOLD_FILS = SALARY_BASIC_THRESHOLD_AED * AED_TO_FILS;
-const INVESTOR_THRESHOLD_FILS = INVESTOR_THRESHOLD_AED * AED_TO_FILS;
-const COMPANY_TAX_THRESHOLD_FILS = COMPANY_TAX_THRESHOLD_AED * AED_TO_FILS;
+const MAX_AED = Number(BigInt(_params.maxPropertyFils) / BigInt(AED_TO_FILS));
+const PROPERTY_THRESHOLD_FILS = Number(_params.propertyThresholdFils);
+const SALARY_BASIC_THRESHOLD_FILS = Number(_params.salaryBasicThresholdFils);
+const INVESTOR_THRESHOLD_FILS = Number(_params.investorThresholdFils);
+const COMPANY_TAX_THRESHOLD_FILS = Number(_params.companyTaxThresholdFils);
+const PROPERTY_THRESHOLD_AED = PROPERTY_THRESHOLD_FILS / AED_TO_FILS;
+const SALARY_BASIC_THRESHOLD_AED = SALARY_BASIC_THRESHOLD_FILS / AED_TO_FILS;
+const INVESTOR_THRESHOLD_AED = INVESTOR_THRESHOLD_FILS / AED_TO_FILS;
+const COMPANY_TAX_THRESHOLD_AED = COMPANY_TAX_THRESHOLD_FILS / AED_TO_FILS;
 
 const PATHWAYS = Object.freeze(['property', 'professional', 'investor']);
 const PROPERTY_STATUSES = Object.freeze(['ready', 'offplan']);
 const INVESTOR_SUBTYPES = Object.freeze(['deposit', 'fund', 'company']);
 
 function parseIsoDateUtc(isoDate) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
-  if (!m) return null;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  const ms = Date.UTC(year, month - 1, day);
-  const d = new Date(ms);
-  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
-  return ms;
+  const parsed = _kit.parseStrictIsoDate(String(isoDate || '').trim());
+  if (parsed.status !== 'ok') return null;
+  return Date.UTC(parsed.value.year, parsed.value.month - 1, parsed.value.day);
 }
 
 function isLawReviewDue(nowInput = new Date()) {
-  const dueMs = parseIsoDateUtc(LAW_META.reviewDue);
-  if (dueMs === null) return false;
   const now = nowInput instanceof Date ? nowInput : new Date(nowInput);
   if (Number.isNaN(now.getTime())) return false;
-  const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return todayUtcMs > dueMs;
+  return _kit.checkLawReviewDue(LAW_META, now).due;
 }
 
 function clampAed(value, fallback = 0, maxAed = MAX_AED) {
@@ -64,6 +74,11 @@ function toFils(aedInput, fallbackAed = 0, maxAed = MAX_AED) {
 
 function fromFils(fils) {
   return Math.round(Number(fils) || 0) / AED_TO_FILS;
+}
+
+function toDecimalAedString(aedInput, fallbackAed = 0, maxAed = MAX_AED) {
+  const fils = toFils(aedInput, fallbackAed, maxAed);
+  return _kit.formatMinorToDecimalString(BigInt(fils), 2, '.');
 }
 
 function clampPct(value, fallback = 100) {
@@ -149,22 +164,42 @@ function normalizeState(input = {}) {
   };
 }
 
-function assessProperty(cfg) {
-  const valueFils = toFils(cfg.propertyValueAed, 0);
-  const mortgageFils = cfg.isMortgaged ? Math.min(valueFils, toFils(cfg.mortgageBalanceAed, 0)) : 0;
-  const equityFils = valueFils - mortgageFils;
+function evaluateCore(rawInputs, evaluationDate = LAW_META.effectiveFrom) {
+  const res = _engine.evaluate(rawInputs, { evaluationDate });
+  if (!res.actionsAllowed || !res.snapshot) {
+    throw new Error(`calculator-kit rejected evaluation (${res.errorField}: ${res.reason})`);
+  }
+  return res.snapshot.outputs;
+}
+
+function evaluateWithKit(rawInputs, options = {}) {
+  return _engine.evaluate(rawInputs, options);
+}
+
+function assessProperty(cfg = {}) {
+  const isMortgaged = Boolean(cfg.isMortgaged);
   const sharePct = clampPct(cfg.ownershipPct, 100);
-  const qualifyingFils = Math.round((valueFils * sharePct) / 100);
-  const shortfallFils = Math.max(0, PROPERTY_THRESHOLD_FILS - qualifyingFils);
-  const surplusFils = Math.max(0, qualifyingFils - PROPERTY_THRESHOLD_FILS);
-  const ltvPct = valueFils > 0 ? Math.round((mortgageFils / valueFils) * 1000) / 10 : 0;
-  const progressPct = Math.min(100, Math.round((qualifyingFils / PROPERTY_THRESHOLD_FILS) * 1000) / 10);
-  const meetsAmount = qualifyingFils >= PROPERTY_THRESHOLD_FILS;
-  const status = meetsAmount ? 'eligible' : 'ineligible';
+  const propertyStatus = PROPERTY_STATUSES.includes(cfg.propertyStatus) ? cfg.propertyStatus : 'ready';
+  const out = evaluateCore({
+    pathway: 'property',
+    propertyValueAed: toDecimalAedString(cfg.propertyValueAed, 0),
+    isMortgaged,
+    mortgageBalanceAed: isMortgaged ? toDecimalAedString(cfg.mortgageBalanceAed, 0) : '0.00',
+    ownershipPct: String(sharePct),
+    propertyStatus,
+    basicSalaryAed: '0.00',
+    allowancesAed: '0.00',
+    hasDegree: false,
+    hasContract: false,
+    investorSubType: 'deposit',
+    investorCapitalAed: '0.00',
+    companyAnnualTaxAed: '0.00',
+    isUnencumbered: false
+  });
 
   const docs = [
-    cfg.propertyStatus === 'offplan' ? 'docOqood' : 'docTitleDeed',
-    ...(cfg.isMortgaged ? ['docBankNoc', 'docLoanStatement'] : []),
+    propertyStatus === 'offplan' ? 'docOqood' : 'docTitleDeed',
+    ...(isMortgaged ? ['docBankNoc', 'docLoanStatement'] : []),
     ...(sharePct < 100 ? ['docOwnershipNote'] : []),
     'docPassport',
     'docInsurance'
@@ -172,37 +207,44 @@ function assessProperty(cfg) {
 
   return {
     pathway: 'property',
-    status,
-    meetsAmount,
-    valueFils,
-    mortgageFils,
-    equityFils,
-    qualifyingFils,
+    status: out.propStatusCode,
+    meetsAmount: out.propMeetsAmount,
+    visaDurationYears: Number(out.visaDurationYears),
+    valueFils: Number(out.propValueFils),
+    mortgageFils: Number(out.propMortgageFils),
+    equityFils: Number(out.propEquityFils),
+    qualifyingFils: Number(out.propQualifyingFils),
     thresholdFils: PROPERTY_THRESHOLD_FILS,
-    shortfallFils,
-    surplusFils,
+    shortfallFils: Number(out.propShortfallFils),
+    surplusFils: Number(out.propSurplusFils),
     sharePct,
-    ltvPct,
-    progressPct,
-    propertyStatus: cfg.propertyStatus,
-    isMortgaged: cfg.isMortgaged,
+    ltvPct: Number(out.propLtvTenths) / 10,
+    progressPct: Number(out.propProgressTenths) / 10,
+    propertyStatus,
+    isMortgaged,
     docs
   };
 }
 
-function assessProfessional(cfg) {
-  const basicFils = toFils(cfg.basicSalaryAed, 0, 5_000_000);
-  const allowancesFils = toFils(cfg.allowancesAed, 0, 5_000_000);
-  const totalFils = basicFils + allowancesFils;
-  const shortfallFils = Math.max(0, SALARY_BASIC_THRESHOLD_FILS - basicFils);
-  const surplusFils = Math.max(0, basicFils - SALARY_BASIC_THRESHOLD_FILS);
-  const progressPct = Math.min(100, Math.round((basicFils / SALARY_BASIC_THRESHOLD_FILS) * 1000) / 10);
-  const meetsAmount = basicFils >= SALARY_BASIC_THRESHOLD_FILS;
-  const packageTrap = !meetsAmount && totalFils >= SALARY_BASIC_THRESHOLD_FILS;
-
-  let status = 'ineligible';
-  if (meetsAmount && cfg.hasDegree && cfg.hasContract) status = 'eligible';
-  else if (meetsAmount) status = 'conditional';
+function assessProfessional(cfg = {}) {
+  const hasDegree = Boolean(cfg.hasDegree);
+  const hasContract = Boolean(cfg.hasContract);
+  const out = evaluateCore({
+    pathway: 'professional',
+    propertyValueAed: '0.00',
+    isMortgaged: false,
+    mortgageBalanceAed: '0.00',
+    ownershipPct: '100',
+    propertyStatus: 'ready',
+    basicSalaryAed: toDecimalAedString(cfg.basicSalaryAed, 0, 5_000_000),
+    allowancesAed: toDecimalAedString(cfg.allowancesAed, 0, 5_000_000),
+    hasDegree,
+    hasContract,
+    investorSubType: 'deposit',
+    investorCapitalAed: '0.00',
+    companyAnnualTaxAed: '0.00',
+    isUnencumbered: false
+  });
 
   const docs = [
     'docMohreContract',
@@ -215,47 +257,50 @@ function assessProfessional(cfg) {
 
   return {
     pathway: 'professional',
-    status,
-    meetsAmount,
-    packageTrap,
-    basicFils,
-    allowancesFils,
-    totalFils,
-    qualifyingFils: basicFils,
+    status: out.proStatusCode,
+    meetsAmount: out.proMeetsAmount,
+    visaDurationYears: Number(out.visaDurationYears),
+    packageTrap: out.proPackageTrap,
+    basicFils: Number(out.proBasicFils),
+    allowancesFils: Number(out.proAllowancesFils),
+    totalFils: Number(out.proTotalFils),
+    qualifyingFils: Number(out.proBasicFils),
     thresholdFils: SALARY_BASIC_THRESHOLD_FILS,
-    shortfallFils,
-    surplusFils,
-    progressPct,
-    hasDegree: cfg.hasDegree,
-    hasContract: cfg.hasContract,
+    shortfallFils: Number(out.proShortfallFils),
+    surplusFils: Number(out.proSurplusFils),
+    progressPct: Number(out.proProgressTenths) / 10,
+    hasDegree,
+    hasContract,
     docs
   };
 }
 
-function assessInvestor(cfg) {
-  const capitalFils = toFils(cfg.investorCapitalAed, 0);
-  const taxFils = cfg.investorSubType === 'company' ? toFils(cfg.companyAnnualTaxAed, 0, 50_000_000) : 0;
-  const meetsCapital = capitalFils >= INVESTOR_THRESHOLD_FILS;
-  const meetsTax = cfg.investorSubType === 'company' && taxFils >= COMPANY_TAX_THRESHOLD_FILS;
-  const meetsAmount = meetsCapital || meetsTax;
-
-  const useTaxMeter = cfg.investorSubType === 'company' && !meetsCapital && taxFils > 0;
-  const activeThresholdFils = useTaxMeter ? COMPANY_TAX_THRESHOLD_FILS : INVESTOR_THRESHOLD_FILS;
-  const activeValueFils = useTaxMeter ? taxFils : capitalFils;
-  const shortfallFils = meetsAmount ? 0 : Math.max(0, activeThresholdFils - activeValueFils);
-  const surplusFils = meetsAmount ? Math.max(0, activeValueFils - activeThresholdFils) : 0;
-  const progressPct = meetsAmount ? 100 : Math.min(100, Math.round((activeValueFils / activeThresholdFils) * 1000) / 10);
-
-  let status = 'ineligible';
-  if (meetsAmount && cfg.isUnencumbered) status = 'eligible';
-  else if (meetsAmount) status = 'conditional';
+function assessInvestor(cfg = {}) {
+  const subType = INVESTOR_SUBTYPES.includes(cfg.investorSubType) ? cfg.investorSubType : 'deposit';
+  const isUnencumbered = Boolean(cfg.isUnencumbered);
+  const out = evaluateCore({
+    pathway: 'investor',
+    propertyValueAed: '0.00',
+    isMortgaged: false,
+    mortgageBalanceAed: '0.00',
+    ownershipPct: '100',
+    propertyStatus: 'ready',
+    basicSalaryAed: '0.00',
+    allowancesAed: '0.00',
+    hasDegree: false,
+    hasContract: false,
+    investorSubType: subType,
+    investorCapitalAed: toDecimalAedString(cfg.investorCapitalAed, 0),
+    companyAnnualTaxAed: subType === 'company' ? toDecimalAedString(cfg.companyAnnualTaxAed, 0, 50_000_000) : '0.00',
+    isUnencumbered
+  });
 
   const docs = [
-    cfg.investorSubType === 'deposit'
+    subType === 'deposit'
       ? 'docDepositLetter'
-      : cfg.investorSubType === 'fund'
+      : subType === 'fund'
         ? 'docFundLetter'
-        : meetsTax && !meetsCapital
+        : out.invMeetsTax && !out.invMeetsCapital
           ? 'docFtaTaxReceipt'
           : 'docTradeLicense',
     'docUnencumberedNote',
@@ -265,20 +310,21 @@ function assessInvestor(cfg) {
 
   return {
     pathway: 'investor',
-    subType: cfg.investorSubType,
-    status,
-    meetsAmount,
-    meetsCapital,
-    meetsTax,
-    useTaxMeter,
-    capitalFils,
-    taxFils,
-    qualifyingFils: activeValueFils,
-    thresholdFils: activeThresholdFils,
-    shortfallFils,
-    surplusFils,
-    progressPct,
-    isUnencumbered: cfg.isUnencumbered,
+    subType,
+    status: out.invStatusCode,
+    meetsAmount: out.invMeetsAmount,
+    visaDurationYears: Number(out.visaDurationYears),
+    meetsCapital: out.invMeetsCapital,
+    meetsTax: out.invMeetsTax,
+    useTaxMeter: out.invUseTaxMeter,
+    capitalFils: Number(out.invCapitalFils),
+    taxFils: Number(out.invTaxFils),
+    qualifyingFils: Number(out.invActiveValueFils),
+    thresholdFils: Number(out.invActiveThresholdFils),
+    shortfallFils: Number(out.invShortfallFils),
+    surplusFils: Number(out.invSurplusFils),
+    progressPct: Number(out.invProgressTenths) / 10,
+    isUnencumbered,
     docs
   };
 }
@@ -348,6 +394,7 @@ function decodeStateHash(hashStr) {
 if (typeof module !== 'undefined') {
   module.exports = {
     LAW_META,
+    ENGINE_VERSION: _kit.ENGINE_VERSION,
     AED_TO_FILS,
     MAX_AED,
     PROPERTY_THRESHOLD_AED,
@@ -371,6 +418,7 @@ if (typeof module !== 'undefined') {
     assessProfessional,
     assessInvestor,
     assessVisa,
+    evaluateWithKit,
     encodeStateHash,
     decodeStateHash
   };

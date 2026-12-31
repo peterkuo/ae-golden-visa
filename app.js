@@ -3,6 +3,8 @@
 const el = id => document.getElementById(id);
 const LANG_STORAGE_KEY = 'ae-golden-visa.language';
 const STATE_STORAGE_KEY = 'ae-golden-visa.state';
+const STATE_STORAGE_V2_KEY = 'ae-golden-visa.state.v2';
+const STATE_SCHEMA_VERSION = 2;
 
 const language = el('language');
 const dialog = document.querySelector('dialog');
@@ -69,20 +71,109 @@ function formatAed(fils, lang, prefix = '') {
   return lang === 'ar' ? `${numPart} درهم` : `${numPart} AED`;
 }
 
+let stateRevision = 0;
+let v2StorageLocked = false;
+
+function canonicalJson(obj) {
+  const sorted = {};
+  for (const k of Object.keys(obj || {}).sort()) sorted[k] = obj[k];
+  return JSON.stringify(sorted);
+}
+
+function isValidV2Envelope(parsed) {
+  return Boolean(
+    parsed &&
+    typeof parsed === 'object' &&
+    !Array.isArray(parsed) &&
+    parsed.schemaVersion === STATE_SCHEMA_VERSION &&
+    Number.isInteger(parsed.revision) &&
+    parsed.revision >= 0 &&
+    parsed.state &&
+    typeof parsed.state === 'object' &&
+    !Array.isArray(parsed.state)
+  );
+}
+
+function buildV2Envelope(nextState, revision) {
+  return {
+    schemaVersion: STATE_SCHEMA_VERSION,
+    revision,
+    engineVersion: typeof ENGINE_VERSION === 'string' ? ENGINE_VERSION : (globalThis.CalculatorKit?.ENGINE_VERSION || '1.1.0'),
+    state: nextState
+  };
+}
+
 function loadState() {
   const fromHash = decodeStateHash(location.hash);
   if (fromHash) return fromHash;
   try {
-    const raw = localStorage.getItem(STATE_STORAGE_KEY);
-    if (raw) return normalizeState(JSON.parse(raw));
-  } catch {
-    try { localStorage.removeItem(STATE_STORAGE_KEY); } catch {}
-  }
+    const rawV2 = localStorage.getItem(STATE_STORAGE_V2_KEY);
+    if (rawV2 !== null) {
+      let parsedV2;
+      try {
+        parsedV2 = JSON.parse(rawV2);
+      } catch {
+        // Corrupt v2 payload: preserve untouched and never overwrite from legacy v1.
+        v2StorageLocked = true;
+        return createDefaultState();
+      }
+      if (typeof parsedV2?.schemaVersion === 'number' && parsedV2.schemaVersion > STATE_SCHEMA_VERSION) {
+        // Unknown future schema: preserve untouched and block downgrade overwrites.
+        v2StorageLocked = true;
+        return createDefaultState();
+      }
+      if (!isValidV2Envelope(parsedV2)) {
+        v2StorageLocked = true;
+        return createDefaultState();
+      }
+      stateRevision = parsedV2.revision;
+      return normalizeState(parsedV2.state);
+    }
+
+    const rawV1 = localStorage.getItem(STATE_STORAGE_KEY);
+    if (rawV1 !== null) {
+      const parsedV1 = JSON.parse(rawV1);
+      if (parsedV1 && typeof parsedV1 === 'object' && !Array.isArray(parsedV1)) {
+        const candidate = normalizeState(parsedV1);
+        const envelope = buildV2Envelope(candidate, 1);
+        const serialized = JSON.stringify(envelope);
+        // Non-destructive migration: write v2 and verify read-back while keeping legacy v1 key intact.
+        try {
+          if (localStorage.getItem(STATE_STORAGE_V2_KEY) === null) {
+            localStorage.setItem(STATE_STORAGE_V2_KEY, serialized);
+            if (localStorage.getItem(STATE_STORAGE_V2_KEY) === serialized) stateRevision = 1;
+          }
+        } catch {}
+        return candidate;
+      }
+    }
+  } catch {}
   return createDefaultState();
 }
 
 function saveState(next) {
+  if (v2StorageLocked) return;
   try {
+    const existingRawV2 = localStorage.getItem(STATE_STORAGE_V2_KEY);
+    if (existingRawV2 !== null) {
+      let existingParsed;
+      try {
+        existingParsed = JSON.parse(existingRawV2);
+      } catch {
+        v2StorageLocked = true;
+        return;
+      }
+      if ((typeof existingParsed?.schemaVersion === 'number' && existingParsed.schemaVersion > STATE_SCHEMA_VERSION) ||
+          !isValidV2Envelope(existingParsed)) {
+        v2StorageLocked = true;
+        return;
+      }
+      stateRevision = Math.max(stateRevision, existingParsed.revision);
+    }
+    stateRevision += 1;
+    const envelope = buildV2Envelope(next, stateRevision);
+    localStorage.setItem(STATE_STORAGE_V2_KEY, JSON.stringify(envelope));
+    // Lossless projection back to legacy key so rolling back to v001 retains all edits.
     localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(next));
   } catch {}
 }
@@ -348,6 +439,19 @@ language.onchange = () => {
 };
 
 window.addEventListener('languagechange', () => { if (!choice) translate(); });
+window.addEventListener('storage', event => {
+  if (event.key !== STATE_STORAGE_V2_KEY || !event.newValue || v2StorageLocked || dirtySinceLoad) return;
+  try {
+    const parsed = JSON.parse(event.newValue);
+    if (!isValidV2Envelope(parsed)) return;
+    const incoming = normalizeState(parsed.state);
+    if (canonicalJson(incoming) === canonicalJson(state)) return;
+    stateRevision = Math.max(stateRevision, parsed.revision);
+    state = incoming;
+    syncInputsFromState(true);
+    renderAssessment();
+  } catch {}
+});
 el('help').onclick = () => dialog.showModal();
 
 const shareBtn = el('share');

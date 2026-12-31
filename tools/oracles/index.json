@@ -1,0 +1,839 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "ae-golden-visa",
+  "cases": [
+    {
+      "id": "AE-LAW-CASE-1",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Golden Visa Portal (S1)",
+        "docs/LAW-SPEC.md#case-1"
+      ],
+      "input": {
+        "pathway": "property",
+        "propertyValueAed": "2000000",
+        "isMortgaged": false,
+        "mortgageBalanceAed": "0",
+        "ownershipPct": "100",
+        "propertyStatus": "ready"
+      },
+      "expected": {
+        "activeStatusCode": "eligible",
+        "activeEligible": true,
+        "activeMeetsAmount": true,
+        "visaDurationYears": "10",
+        "activeQualifyingFils": "200000000",
+        "activeThresholdFils": "200000000",
+        "activeShortfallFils": "0",
+        "activeSurplusFils": "0",
+        "activeProgressTenths": "1000"
+      },
+      "derivation": [
+        "Property value = AED 2,000,000 (200,000,000 fils) at 100% ownership share",
+        "200,000,000 >= 200,000,000 threshold -> eligible, 10-year visa, shortfall 0, progress 100.0%"
+      ]
+    },
+    {
+      "id": "AE-LAW-CASE-2",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Golden Visa Portal (S1)",
+        "docs/LAW-SPEC.md#case-2"
+      ],
+      "input": {
+        "pathway": "property",
+        "propertyValueAed": "1800000",
+        "isMortgaged": false,
+        "mortgageBalanceAed": "0",
+        "ownershipPct": "100",
+        "propertyStatus": "ready"
+      },
+      "expected": {
+        "activeStatusCode": "ineligible",
+        "activeEligible": false,
+        "activeMeetsAmount": false,
+        "visaDurationYears": "0",
+        "activeQualifyingFils": "180000000",
+        "activeShortfallFils": "20000000",
+        "activeSurplusFils": "0",
+        "activeProgressTenths": "900"
+      },
+      "derivation": [
+        "Property value = AED 1,800,000 (180,000,000 fils) < AED 2,000,000",
+        "shortfall = 200,000,000 - 180,000,000 = 20,000,000 fils (AED 200,000); progress = 90.0%"
+      ]
+    },
+    {
+      "id": "AE-LAW-CASE-3",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Golden Visa Portal (S1)",
+        "ICP Golden Residency (S2)",
+        "docs/LAW-SPEC.md#case-3"
+      ],
+      "input": {
+        "pathway": "professional",
+        "basicSalaryAed": "30000",
+        "allowancesAed": "0",
+        "hasDegree": true,
+        "hasContract": true
+      },
+      "expected": {
+        "activeStatusCode": "eligible",
+        "activeEligible": true,
+        "visaDurationYears": "10",
+        "activeQualifyingFils": "3000000",
+        "activeThresholdFils": "3000000",
+        "activeShortfallFils": "0",
+        "activeProgressTenths": "1000"
+      },
+      "derivation": [
+        "Monthly basic salary = AED 30,000 (3,000,000 fils) >= 3,000,000",
+        "Attested Bachelor's degree = true AND MOHRE Skill Level 1-2 contract = true -> eligible, 10 years"
+      ]
+    },
+    {
+      "id": "AE-LAW-CASE-4",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Golden Visa Portal (S1)",
+        "docs/LAW-SPEC.md#case-4"
+      ],
+      "input": {
+        "pathway": "professional",
+        "basicSalaryAed": "29000",
+        "allowancesAed": "0",
+        "hasDegree": true,
+        "hasContract": true
+      },
+      "expected": {
+        "activeStatusCode": "ineligible",
+        "activeEligible": false,
+        "visaDurationYears": "0",
+        "activeQualifyingFils": "2900000",
+        "activeShortfallFils": "100000",
+        "activeProgressTenths": "967"
+      },
+      "derivation": [
+        "Monthly basic salary = AED 29,000 (2,900,000 fils) < AED 30,000",
+        "shortfall = 100,000 fils (AED 1,000/mo); progress = round_half_up(29000 * 1000 / 30000) = 967 (96.7%)"
+      ]
+    },
+    {
+      "id": "AE-LAW-CASE-5",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "ICP Golden Residency (S2)",
+        "docs/LAW-SPEC.md#case-5"
+      ],
+      "input": {
+        "pathway": "professional",
+        "basicSalaryAed": "35000",
+        "allowancesAed": "0",
+        "hasDegree": false,
+        "hasContract": false
+      },
+      "expected": {
+        "activeStatusCode": "conditional",
+        "activeEligible": false,
+        "activeMeetsAmount": true,
+        "visaDurationYears": "0",
+        "activeQualifyingFils": "3500000",
+        "activeSurplusFils": "500000",
+        "activeProgressTenths": "1000"
+      },
+      "derivation": [
+        "Monthly basic salary = AED 35,000 >= AED 30,000 (meets salary threshold)",
+        "Missing attested Bachelor's degree & MOHRE Skill Level 1-2 -> conditional (not eligible, 0 years)"
+      ]
+    },
+    {
+      "id": "AE-PROP-ONE-AED-SHORT",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "AE-GOLDEN-VISA-P2-001",
+        "U.AE Golden Visa Portal (S1)"
+      ],
+      "input": {
+        "pathway": "property",
+        "propertyValueAed": "1999999",
+        "isMortgaged": false,
+        "mortgageBalanceAed": "0",
+        "ownershipPct": "100",
+        "propertyStatus": "ready"
+      },
+      "expected": {
+        "activeStatusCode": "ineligible",
+        "activeEligible": false,
+        "visaDurationYears": "0",
+        "activeQualifyingFils": "199999900",
+        "activeShortfallFils": "100",
+        "activeProgressTenths": "999"
+      },
+      "derivation": [
+        "Property value = AED 1,999,999 -> shortfall = AED 1 (100 fils)",
+        "1999999 * 1000 / 2000000 = 999.9995, strictly capped at 999 tenths (99.9%) because shortfall > 0"
+      ]
+    },
+    {
+      "id": "AE-PROP-MORTGAGED-2M2",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Golden Visa Portal (S1)",
+        "2024+ DLD Mortgage Waiver"
+      ],
+      "input": {
+        "pathway": "property",
+        "propertyValueAed": "2200000",
+        "isMortgaged": true,
+        "mortgageBalanceAed": "900000",
+        "ownershipPct": "100",
+        "propertyStatus": "ready"
+      },
+      "expected": {
+        "propEquityFils": "130000000",
+        "propLtvTenths": "409",
+        "activeQualifyingFils": "220000000",
+        "activeSurplusFils": "20000000",
+        "activeStatusCode": "eligible",
+        "visaDurationYears": "10"
+      },
+      "derivation": [
+        "Registered value = AED 2,200,000; mortgage = AED 900,000 -> net equity = AED 1,300,000 (130,000,000 fils)",
+        "LTV = round_half_up(900000 * 1000 / 2200000) = 409 (40.9%)",
+        "Qualifying value = AED 2,200,000 >= AED 2,000,000 -> eligible, surplus AED 200,000"
+      ]
+    },
+    {
+      "id": "AE-PROP-OFFPLAN-HALF-3M",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Golden Visa Portal (S1)"
+      ],
+      "input": {
+        "pathway": "property",
+        "propertyValueAed": "3000000",
+        "isMortgaged": false,
+        "mortgageBalanceAed": "0",
+        "ownershipPct": "50",
+        "propertyStatus": "offplan"
+      },
+      "expected": {
+        "propQualifyingFils": "150000000",
+        "activeShortfallFils": "50000000",
+        "activeProgressTenths": "750",
+        "activeStatusCode": "ineligible",
+        "visaDurationYears": "0"
+      },
+      "derivation": [
+        "50% share of AED 3,000,000 = AED 1,500,000 (150,000,000 fils)",
+        "Shortfall = AED 500,000 (50,000,000 fils); progress = 75.0%"
+      ]
+    },
+    {
+      "id": "AE-PROP-ZERO-VALUE",
+      "kind": "edge",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Golden Visa Portal (S1)"
+      ],
+      "input": {
+        "pathway": "property",
+        "propertyValueAed": "0",
+        "isMortgaged": true,
+        "mortgageBalanceAed": "500000",
+        "ownershipPct": "100",
+        "propertyStatus": "ready"
+      },
+      "expected": {
+        "propMortgageFils": "0",
+        "propEquityFils": "0",
+        "propLtvTenths": "0",
+        "activeShortfallFils": "200000000",
+        "activeProgressTenths": "0",
+        "activeStatusCode": "ineligible"
+      },
+      "derivation": [
+        "Mortgage clamped to min(500,000, 0) = 0; equity = 0",
+        "Value is 0 -> guarded LTV = 0.0%, shortfall = AED 2,000,000"
+      ]
+    },
+    {
+      "id": "AE-PROP-LTV-HALF-UP-503",
+      "kind": "rounding",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "HALF_UP exact rational rounding"
+      ],
+      "input": {
+        "pathway": "property",
+        "propertyValueAed": "2000000",
+        "isMortgaged": true,
+        "mortgageBalanceAed": "1005000",
+        "ownershipPct": "100",
+        "propertyStatus": "ready"
+      },
+      "expected": {
+        "propEquityFils": "99500000",
+        "propLtvTenths": "503",
+        "activeStatusCode": "eligible"
+      },
+      "derivation": [
+        "1,005,000 * 1,000 / 2,000,000 = 502.5 exact -> HALF_UP = 503 tenths (50.3%)"
+      ]
+    },
+    {
+      "id": "AE-PROP-SHARE-FILS-HALF-UP",
+      "kind": "rounding",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "HALF_UP exact fils rounding"
+      ],
+      "input": {
+        "pathway": "property",
+        "propertyValueAed": "2000000.01",
+        "isMortgaged": false,
+        "mortgageBalanceAed": "0",
+        "ownershipPct": "50",
+        "propertyStatus": "ready"
+      },
+      "expected": {
+        "propQualifyingFils": "100000001",
+        "activeShortfallFils": "99999999",
+        "activeProgressTenths": "500"
+      },
+      "derivation": [
+        "200,000,001 * 50 / 100 = 100,000,000.5 exact -> HALF_UP = 100,000,001 fils",
+        "shortfall = 200,000,000 - 100,000,001 = 99,999,999 fils"
+      ]
+    },
+    {
+      "id": "AE-PRO-PACKAGE-TRAP",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Golden Visa Portal (S1)",
+        "ICP Skilled Professional Basic Salary Rule"
+      ],
+      "input": {
+        "pathway": "professional",
+        "basicSalaryAed": "25000",
+        "allowancesAed": "10000",
+        "hasDegree": true,
+        "hasContract": true
+      },
+      "expected": {
+        "proTotalFils": "3500000",
+        "proPackageTrap": true,
+        "activeShortfallFils": "500000",
+        "activeProgressTenths": "833",
+        "activeStatusCode": "ineligible",
+        "visaDurationYears": "0"
+      },
+      "derivation": [
+        "Total monthly package = 25,000 + 10,000 = AED 35,000 >= 30,000",
+        "Basic salary = AED 25,000 < 30,000 -> packageTrap = true, shortfall = AED 5,000, progress = 83.3%"
+      ]
+    },
+    {
+      "id": "AE-PRO-COND-NO-DEGREE",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "ICP Golden Residency (S2)"
+      ],
+      "input": {
+        "pathway": "professional",
+        "basicSalaryAed": "30000",
+        "allowancesAed": "0",
+        "hasDegree": false,
+        "hasContract": true
+      },
+      "expected": {
+        "activeMeetsAmount": true,
+        "activeStatusCode": "conditional",
+        "activeEligible": false,
+        "visaDurationYears": "0"
+      },
+      "derivation": [
+        "Basic salary = AED 30,000 meets threshold, but hasDegree = false -> conditional"
+      ]
+    },
+    {
+      "id": "AE-INV-DEPOSIT-2M",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Public Investments (S1)"
+      ],
+      "input": {
+        "pathway": "investor",
+        "investorSubType": "deposit",
+        "investorCapitalAed": "2000000",
+        "companyAnnualTaxAed": "0",
+        "isUnencumbered": true
+      },
+      "expected": {
+        "activeQualifyingFils": "200000000",
+        "activeThresholdFils": "200000000",
+        "activeStatusCode": "eligible",
+        "visaDurationYears": "10",
+        "activeProgressTenths": "1000"
+      },
+      "derivation": [
+        "Bank deposit = AED 2,000,000, unencumbered = true -> eligible, 10 years"
+      ]
+    },
+    {
+      "id": "AE-INV-DEPOSIT-SHORT-1M5",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Public Investments (S1)"
+      ],
+      "input": {
+        "pathway": "investor",
+        "investorSubType": "deposit",
+        "investorCapitalAed": "1500000",
+        "companyAnnualTaxAed": "0",
+        "isUnencumbered": true
+      },
+      "expected": {
+        "activeShortfallFils": "50000000",
+        "activeProgressTenths": "750",
+        "activeStatusCode": "ineligible",
+        "visaDurationYears": "0"
+      },
+      "derivation": [
+        "Bank deposit = AED 1,500,000 -> shortfall = AED 500,000; progress = 75.0%"
+      ]
+    },
+    {
+      "id": "AE-INV-COND-ENCUMBERED",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Public Investments (S1)"
+      ],
+      "input": {
+        "pathway": "investor",
+        "investorSubType": "fund",
+        "investorCapitalAed": "2000000",
+        "companyAnnualTaxAed": "0",
+        "isUnencumbered": false
+      },
+      "expected": {
+        "activeMeetsAmount": true,
+        "activeStatusCode": "conditional",
+        "activeEligible": false,
+        "visaDurationYears": "0"
+      },
+      "derivation": [
+        "Fund capital = AED 2,000,000 meets threshold, but isUnencumbered = false -> conditional"
+      ]
+    },
+    {
+      "id": "AE-INV-COMPANY-TAX-250K",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Public Investments (S1) — AED 250,000 FTA Tax Alternative"
+      ],
+      "input": {
+        "pathway": "investor",
+        "investorSubType": "company",
+        "investorCapitalAed": "500000",
+        "companyAnnualTaxAed": "250000",
+        "isUnencumbered": true
+      },
+      "expected": {
+        "invMeetsCapital": false,
+        "invMeetsTax": true,
+        "invUseTaxMeter": true,
+        "activeThresholdFils": "25000000",
+        "activeQualifyingFils": "25000000",
+        "activeShortfallFils": "0",
+        "activeProgressTenths": "1000",
+        "activeStatusCode": "eligible",
+        "visaDurationYears": "10"
+      },
+      "derivation": [
+        "Company capital AED 500k < AED 2M, but annual FTA tax = AED 250,000 >= AED 250,000",
+        "Tax meter activates with AED 250k threshold -> eligible, 10 years, shortfall 0"
+      ]
+    },
+    {
+      "id": "AE-INV-COMPANY-TAX-SHORT-200K",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Public Investments (S1)"
+      ],
+      "input": {
+        "pathway": "investor",
+        "investorSubType": "company",
+        "investorCapitalAed": "500000",
+        "companyAnnualTaxAed": "200000",
+        "isUnencumbered": true
+      },
+      "expected": {
+        "invUseTaxMeter": true,
+        "activeThresholdFils": "25000000",
+        "activeQualifyingFils": "20000000",
+        "activeShortfallFils": "5000000",
+        "activeProgressTenths": "800",
+        "activeStatusCode": "ineligible",
+        "visaDurationYears": "0"
+      },
+      "derivation": [
+        "Tax meter active: AED 200,000 / AED 250,000 -> shortfall = AED 50,000 (5,000,000 fils), progress = 80.0%"
+      ]
+    },
+    {
+      "id": "AE-INV-COMPANY-CAPITAL-PASS-LOW-TAX",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Public Investments (S1)"
+      ],
+      "input": {
+        "pathway": "investor",
+        "investorSubType": "company",
+        "investorCapitalAed": "2500000",
+        "companyAnnualTaxAed": "100000",
+        "isUnencumbered": true
+      },
+      "expected": {
+        "invMeetsCapital": true,
+        "invMeetsTax": false,
+        "invUseTaxMeter": false,
+        "activeThresholdFils": "200000000",
+        "activeQualifyingFils": "250000000",
+        "activeSurplusFils": "50000000",
+        "activeStatusCode": "eligible",
+        "visaDurationYears": "10"
+      },
+      "derivation": [
+        "Capital AED 2.5M >= AED 2M -> tax meter not used, surplus = AED 500k, eligible"
+      ]
+    },
+    {
+      "id": "AE-INV-NON-COMPANY-IGNORES-TAX",
+      "kind": "edge",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ae-gv-2024-2026",
+      "evaluationDate": "2026-06-15",
+      "sourceRefs": [
+        "U.AE Public Investments (S1)"
+      ],
+      "input": {
+        "pathway": "investor",
+        "investorSubType": "deposit",
+        "investorCapitalAed": "500000",
+        "companyAnnualTaxAed": "300000",
+        "isUnencumbered": true
+      },
+      "expected": {
+        "invTaxFils": "0",
+        "invMeetsTax": false,
+        "invUseTaxMeter": false,
+        "activeThresholdFils": "200000000",
+        "activeShortfallFils": "150000000",
+        "activeProgressTenths": "250",
+        "activeStatusCode": "ineligible",
+        "visaDurationYears": "0"
+      },
+      "derivation": [
+        "Non-company investor subtype (deposit) ignores companyAnnualTaxAed -> tax = 0, shortfall = AED 1.5M"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "AE-GV-AMOUNT-001: Non-negative AED amounts with 2 decimal fils precision up to 100,000,000 AED",
+      "digits": 2,
+      "decimal": ".",
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "10000000000",
+      "grouped": [
+        "2,000,000.00",
+        200000000
+      ],
+      "extra": [
+        [
+          "123.456",
+          null
+        ],
+        [
+          "1,23",
+          null
+        ],
+        [
+          "２００００００",
+          200000000
+        ],
+        [
+          "-500",
+          null
+        ],
+        [
+          "100000000.01",
+          null
+        ],
+        [
+          "9007199254740992",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "propertyValueField": {
+        "basis": "AE-GV-FIELD-PROP: Invalid property value retracts qualifying amount and recovers cleanly",
+        "field": "propertyValueAed",
+        "outputId": "activeQualifyingFils",
+        "valid": [
+          "2200000",
+          220000000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "100.123",
+            null
+          ],
+          [
+            "1,2,3",
+            null
+          ],
+          [
+            "100000000.01",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "2,000,000.00",
+            200000000
+          ]
+        ]
+      },
+      "basicSalaryField": {
+        "basis": "AE-GV-FIELD-SALARY: Invalid basic salary retracts result and recovers cleanly",
+        "field": "basicSalaryAed",
+        "outputId": "proBasicFils",
+        "valid": [
+          "32000",
+          3200000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-100",
+            null
+          ],
+          [
+            "30000.999",
+            null
+          ],
+          [
+            "5000000.01",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "30,000",
+            3000000
+          ]
+        ]
+      },
+      "ownershipPctField": {
+        "basis": "AE-GV-FIELD-SHARE: Ownership share strictly bounded 1..100 integer",
+        "field": "ownershipPct",
+        "outputId": "propQualifyingFils",
+        "valid": [
+          "100",
+          220000000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "0",
+            null
+          ],
+          [
+            "101",
+            null
+          ],
+          [
+            "50.5",
+            null
+          ],
+          [
+            "50",
+            110000000
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "propertyThresholdBoundary": {
+        "basis": "AE-GV-BOUND-PROP-2M: Property AED 2,000,000.00 statutory eligibility boundary",
+        "field": "propertyValueAed",
+        "outputId": "activeStatusCode",
+        "before": [
+          "1999999.99",
+          "ineligible"
+        ],
+        "at": [
+          "2000000.00",
+          "eligible"
+        ],
+        "after": [
+          "2000000.01",
+          "eligible"
+        ]
+      },
+      "propertyOneAedProgressBoundary": {
+        "basis": "AE-GOLDEN-VISA-P2-001: Property 1 AED short must never display 100% progress",
+        "field": "propertyValueAed",
+        "outputId": "activeProgressTenths",
+        "before": [
+          "1998999.00",
+          999
+        ],
+        "at": [
+          "1999999.00",
+          999
+        ],
+        "after": [
+          "2000000.00",
+          1000
+        ]
+      },
+      "salaryThresholdBoundary": {
+        "basis": "AE-GV-BOUND-SAL-30K: Skilled professional AED 30,000.00 monthly basic salary boundary",
+        "field": "basicSalaryAed",
+        "outputId": "proMeetsAmount",
+        "before": [
+          {
+            "pathway": "professional",
+            "basicSalaryAed": "29999.99"
+          },
+          false
+        ],
+        "at": [
+          {
+            "pathway": "professional",
+            "basicSalaryAed": "30000.00"
+          },
+          true
+        ],
+        "after": [
+          {
+            "pathway": "professional",
+            "basicSalaryAed": "30000.01"
+          },
+          true
+        ]
+      },
+      "companyTaxThresholdBoundary": {
+        "basis": "AE-GV-BOUND-TAX-250K: Company annual FTA tax AED 250,000.00 alternative threshold",
+        "field": "companyAnnualTaxAed",
+        "outputId": "invMeetsTax",
+        "before": [
+          {
+            "pathway": "investor",
+            "investorSubType": "company",
+            "investorCapitalAed": "0",
+            "companyAnnualTaxAed": "249999.99"
+          },
+          false
+        ],
+        "at": [
+          {
+            "pathway": "investor",
+            "investorSubType": "company",
+            "investorCapitalAed": "0",
+            "companyAnnualTaxAed": "250000.00"
+          },
+          true
+        ],
+        "after": [
+          {
+            "pathway": "investor",
+            "investorSubType": "company",
+            "investorCapitalAed": "0",
+            "companyAnnualTaxAed": "250000.01"
+          },
+          true
+        ]
+      }
+    }
+  }
+}

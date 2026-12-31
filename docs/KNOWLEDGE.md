@@ -21,3 +21,5 @@
 ## 4. 📥 近期收件區
 
 - `2026-12-28`：由第三期產線初建 `v001 · Beta`，完成雙語 UI、18 語公開清單名稱、`calc.js` 引擎與獨立評審團 2.1 複驗（`93 / 100`，0 P0 / 0 P1）。
+- `2027-01-01`：完成 A 軌 `calculator-kit` 同位取代（`v002 · Beta`）：所有計算邏輯遷入編譯後之 `calc-kit.js` + `calc-descriptor.js` BigInt DAG（`calc.js` 保留原 API 轉接與 `#p=...` 深連結相容）；修正 `AE-GOLDEN-VISA-P2-001`（改為單調 `99.9%` 上限，取代 `app.js` 暫時 `99%` 補丁避免 `1,998,000 → 99.9%` / `1,999,999 → 99%` 非單調問題）與舊浮點 `ltvPct` 半進位誤差（`1,005,000 / 2,000,000`: `50.2% → 50.3%`）；補齊 `@media print { [hidden] { display: none !important; } }`（R202）；升級 `ae-golden-visa.state.v2` 非破壞式遷移與回退雙向投影；保留較嚴格之 `reviewDue: 2027-01-01`（不因換代順延至 `LAW-SPEC.md` 的 `2027-01-15`）。
+- **共用工具踩坑紀錄**：`webapp-kit/tools/calculator-kit/testing/mutation-test.mjs` M14 硬編碼刪除 `r230Probes.inverses`，非反推型資格試算 App 會誤報 `SURVIVED`，應改為動態刪除該案任一既有必填探針群（如 `boundaries`）。

@@ -1,0 +1,64 @@
+{
+  "version": "1.0.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "AE-GV-AMOUNT-001: Non-negative AED amounts with 2 decimal fils precision up to 100,000,000 AED",
+      "regional": true
+    },
+    "propertyValueField": {
+      "kind": "field",
+      "basis": "AE-GV-FIELD-PROP: Invalid property value retracts qualifying amount and recovers cleanly",
+      "regional": true
+    },
+    "basicSalaryField": {
+      "kind": "field",
+      "basis": "AE-GV-FIELD-SALARY: Invalid basic salary retracts result and recovers cleanly",
+      "regional": true
+    },
+    "ownershipPctField": {
+      "kind": "field",
+      "basis": "AE-GV-FIELD-SHARE: Ownership share strictly bounded 1..100 integer",
+      "regional": true
+    },
+    "propertyThresholdBoundary": {
+      "kind": "boundary",
+      "basis": "AE-GV-BOUND-PROP-2M: Property AED 2,000,000.00 statutory eligibility boundary",
+      "regional": true
+    },
+    "propertyOneAedProgressBoundary": {
+      "kind": "boundary",
+      "basis": "AE-GOLDEN-VISA-P2-001: Property 1 AED short must never display 100% progress",
+      "regional": true
+    },
+    "salaryThresholdBoundary": {
+      "kind": "boundary",
+      "basis": "AE-GV-BOUND-SAL-30K: Skilled professional AED 30,000.00 monthly basic salary boundary",
+      "regional": true
+    },
+    "companyTaxThresholdBoundary": {
+      "kind": "boundary",
+      "basis": "AE-GV-BOUND-TAX-250K: Company annual FTA tax AED 250,000.00 alternative threshold",
+      "regional": true
+    }
+  }
+}

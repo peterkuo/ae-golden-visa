@@ -414,3 +414,84 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
 });
+
+test('calculator-kit runtime, descriptor, and AE-GOLDEN-VISA-P2-001 monotonic progress cap', () => {
+  const kit = createRequire(import.meta.url)('../calc-kit.js');
+  const desc = createRequire(import.meta.url)('../calc-descriptor.js');
+  assert.equal(desc.id, 'ae-golden-visa');
+  assert.equal(calc.ENGINE_VERSION, kit.ENGINE_VERSION);
+  assert.equal(calc.LAW_META.reviewDue, '2027-01-01');
+
+  // AE-GOLDEN-VISA-P2-001: 1 AED short of 2M must never display 100%, and stays monotonic
+  const p1998999 = calc.assessProperty({ propertyValueAed: 1_998_999, isMortgaged: false, ownershipPct: 100, propertyStatus: 'ready' });
+  const p1999999 = calc.assessProperty({ propertyValueAed: 1_999_999, isMortgaged: false, ownershipPct: 100, propertyStatus: 'ready' });
+  const p2000000 = calc.assessProperty({ propertyValueAed: 2_000_000, isMortgaged: false, ownershipPct: 100, propertyStatus: 'ready' });
+  assert.equal(p1999999.status, 'ineligible');
+  assert.equal(p1999999.shortfallFils, 100);
+  assert.ok(p1999999.progressPct < 100, `Expected <100%, got ${p1999999.progressPct}`);
+  assert.ok(p1998999.progressPct <= p1999999.progressPct && p1999999.progressPct < p2000000.progressPct);
+  assert.equal(p2000000.progressPct, 100);
+  assert.equal(p2000000.visaDurationYears, 10);
+
+  // Strict engine rejection of invalid/out-of-range inputs and out-of-window evaluation dates
+  const neg = calc.evaluateWithKit({ pathway: 'property', propertyValueAed: '-1' }, { evaluationDate: '2026-06-15' });
+  assert.equal(neg.actionsAllowed, false);
+  assert.equal(neg.snapshot, null);
+  const nextYear = calc.evaluateWithKit({ pathway: 'property', propertyValueAed: '2000000' }, { evaluationDate: '2027-01-01' });
+  assert.equal(nextYear.actionsAllowed, false);
+  assert.equal(nextYear.reason, 'date-outside-all-rulesets');
+});
+
+test('non-destructive v1 -> v2 storage migration, future-schema guard, and rollback projection', () => {
+  const appCode = read('app.js');
+  const snippet = appCode.split('let stateRevision = 0;')[1].split('let state = loadState();')[0];
+  function runWithStorage(initial) {
+    const store = new Map(Object.entries(initial));
+    const localStorage = {
+      getItem: k => store.has(k) ? store.get(k) : null,
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: k => store.delete(k)
+    };
+    const sandbox = {
+      ...calc,
+      STATE_STORAGE_KEY: 'ae-golden-visa.state',
+      STATE_STORAGE_V2_KEY: 'ae-golden-visa.state.v2',
+      STATE_SCHEMA_VERSION: 2,
+      location: { hash: '' },
+      localStorage,
+      globalThis: { CalculatorKit: { ENGINE_VERSION: calc.ENGINE_VERSION } }
+    };
+    runInNewContext('let stateRevision = 0;' + snippet + 'this._load = loadState; this._save = saveState;', sandbox);
+    return { store, load: sandbox._load, save: sandbox._save };
+  }
+
+  // Migrate legacy v1 without deleting v1 key
+  const v1Sample = { ...calc.createDefaultState(), pathway: 'professional', basicSalaryAed: 28000 };
+  const m1 = runWithStorage({ 'ae-golden-visa.state': JSON.stringify(v1Sample) });
+  const loaded = m1.load();
+  assert.equal(loaded.pathway, 'professional');
+  assert.equal(loaded.basicSalaryAed, 28000);
+  assert.ok(m1.store.has('ae-golden-visa.state'), 'legacy v1 key must be preserved');
+  const v2Obj = JSON.parse(m1.store.get('ae-golden-visa.state.v2'));
+  assert.equal(v2Obj.schemaVersion, 2);
+  assert.equal(v2Obj.state.basicSalaryAed, 28000);
+
+  // Edit in v2 projects losslessly back to v1 key for rollback safety
+  m1.save({ ...loaded, basicSalaryAed: 35000 });
+  assert.equal(JSON.parse(m1.store.get('ae-golden-visa.state')).basicSalaryAed, 35000);
+  assert.equal(JSON.parse(m1.store.get('ae-golden-visa.state.v2')).state.basicSalaryAed, 35000);
+
+  // Future schemaVersion > 2 must stay untouched
+  const futurePayload = JSON.stringify({ schemaVersion: 99, revision: 5, state: { pathway: 'investor' } });
+  const mFuture = runWithStorage({ 'ae-golden-visa.state.v2': futurePayload, 'ae-golden-visa.state': JSON.stringify(v1Sample) });
+  mFuture.load();
+  mFuture.save({ ...v1Sample, basicSalaryAed: 99000 });
+  assert.equal(mFuture.store.get('ae-golden-visa.state.v2'), futurePayload);
+  assert.equal(JSON.parse(mFuture.store.get('ae-golden-visa.state')).basicSalaryAed, 28000);
+
+  // Corrupt v2 payload must stay untouched
+  const mCorrupt = runWithStorage({ 'ae-golden-visa.state.v2': '{broken-json', 'ae-golden-visa.state': JSON.stringify(v1Sample) });
+  mCorrupt.load();
+  mCorrupt.save({ ...v1Sample, basicSalaryAed: 88000 });
+  assert.equal(mCorrupt.store.get('ae-golden-visa.state.v2'), '{broken-json');
+});
