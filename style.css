@@ -791,3 +791,6 @@ footer a, summary { color: var(--accent); cursor: pointer; }
   .progress-track, .progress-fill { border: 1px solid #888; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .pathway-grid { display: block; margin-bottom: 10px; }
 }
+
+.share-result-bar { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.share-result-bar button { min-height: 44px; padding: .45rem .9rem; }
